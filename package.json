@@ -1,0 +1,6 @@
+{
+  "name": "nixt", "version": "1.0.0", "private": true, "type": "module",
+  "scripts": {"build": "node build.mjs", "sync": "node build.mjs && cap sync ios", "open": "cap open ios"},
+  "dependencies": {"@capacitor/core": "8.7.1", "@capacitor/ios": "8.7.1", "@capacitor/local-notifications": "8.3.1", "@capacitor/preferences": "8.0.1", "@capacitor/filesystem": "8.1.6", "@capacitor/share": "8.0.3"},
+  "devDependencies": {"@capacitor/cli": "8.7.1", "esbuild": "0.28.2"}
+}

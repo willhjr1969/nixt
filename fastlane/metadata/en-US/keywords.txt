@@ -1,0 +1,1 @@
+bills,renewal,free trial,reminder,recurring,budget,money,saver,expenses,manager,payments,yearly

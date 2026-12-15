@@ -1,0 +1,116 @@
+# Push: checks that Nixt compiles for iPhone.
+# Run by hand (Actions > Nixt > Run workflow): website, prepare, testflight or submit.
+name: Nixt
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: What to do
+        type: choice
+        options: [check, website, prepare, testflight, submit]
+        default: check
+permissions:
+  contents: read
+concurrency:
+  group: nixt-${{ github.ref }}-${{ inputs.step }}
+
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run sync
+      - name: Compile for iPhone
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tee build.log | tail -30
+      - if: failure()
+        run: grep -E "error:" build.log | sort -u | head -50
+
+  website:
+    if: github.event_name == 'workflow_dispatch' && inputs.step == 'website' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: read, pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.out.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Put the support email in the pages
+        env:
+          SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL }}
+        run: |
+          [[ "$SUPPORT_EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]] || { echo "::error::Add a variable named SUPPORT_EMAIL under Settings > Secrets and variables > Actions > Variables."; exit 1; }
+          perl -pi -e 's/__SUPPORT_EMAIL__/$ENV{SUPPORT_EMAIL}/g' site/*.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: out
+        uses: actions/deploy-pages@v4
+
+  apple:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' && contains(fromJSON('["prepare","testflight","submit"]'), inputs.step) && github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      REVIEW_PHONE: ${{ secrets.REVIEW_PHONE }}
+      SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL }}
+      SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check what Apple needs
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          STEP: ${{ inputs.step }}
+        run: |
+          missing=
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do [ -n "${!v}" ] || missing="$missing $v"; done
+          if [ "$STEP" = submit ]; then
+            for v in REVIEW_PHONE SUPPORT_EMAIL; do [ -n "${!v}" ] || missing="$missing $v"; done
+          fi
+          [ -z "$missing" ] || { echo "::error::Add these under Settings > Secrets and variables > Actions:$missing"; exit 1; }
+          if [ "$STEP" = submit ]; then
+            for u in "$SITE_URL/" "$SITE_URL/privacy.html"; do
+              curl -fsSL -o /dev/null "$u" || { echo "::error::$u is not online yet. Run the website step first."; exit 1; }
+            done
+          fi
+          umask 077
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/key.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/key.p8" >> "$GITHUB_ENV"
+          echo "IPA=$RUNNER_TEMP/out/App.ipa" >> "$GITHUB_ENV"
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3", bundler-cache: true }
+      - if: inputs.step == 'prepare'
+        run: bundle exec fastlane ios prepare
+      - if: inputs.step != 'prepare'
+        uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: Build and sign
+        if: inputs.step != 'prepare'
+        run: |
+          set -o pipefail
+          npm ci && npm run sync
+          # Archived unsigned, then signed for the App Store by Apple's cloud signing on export.
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Nixt.xcarchive" \
+            CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER CODE_SIGNING_ALLOWED=NO archive | tail -30
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Nixt.xcarchive" \
+            -exportOptionsPlist ios/ExportOptions.plist -exportPath "$RUNNER_TEMP/out" \
+            -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          ls "$RUNNER_TEMP/out"; test -f "$IPA"
+      - if: inputs.step == 'testflight'
+        run: bundle exec fastlane ios beta
+      - if: inputs.step == 'submit'
+        run: bundle exec fastlane ios release
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/key.p8"

@@ -1,0 +1,65 @@
+default_platform(:ios)
+
+APP = "com.williehouston.nixt"
+VERSION = "1.0"
+
+platform :ios do
+  before_all do
+    app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_filepath: ENV.fetch("ASC_KEY_PATH")
+    )
+  end
+
+  desc "Register the app's ID with Apple and say what is still missing"
+  lane :prepare do
+    if Spaceship::ConnectAPI::BundleId.find(APP)
+      UI.success("App ID #{APP} is registered")
+    else
+      Spaceship::ConnectAPI::BundleId.create(name: "Nixt", platform: "IOS", identifier: APP)
+      UI.success("Registered app ID #{APP}")
+    end
+    need_app
+  end
+
+  desc "Send the build to TestFlight"
+  lane :beta do
+    need_app
+    upload_to_testflight(app_identifier: APP, ipa: ENV.fetch("IPA"), skip_waiting_for_build_processing: true)
+  end
+
+  desc "Upload the build, listing and screenshots, then submit to App Review"
+  lane :release do
+    need_app
+    site = ENV.fetch("SITE_URL")
+    upload_to_app_store(
+      app_identifier: APP,
+      app_version: VERSION,
+      ipa: ENV.fetch("IPA"),
+      metadata_path: "./fastlane/metadata",
+      screenshots_path: "./fastlane/screenshots",
+      overwrite_screenshots: true,
+      support_url: { "en-US" => "#{site}/" },
+      privacy_url: { "en-US" => "#{site}/privacy.html" },
+      app_review_information: {
+        first_name: "Willie",
+        last_name: "Houston III",
+        phone_number: ENV.fetch("REVIEW_PHONE"),
+        email_address: ENV.fetch("SUPPORT_EMAIL"),
+        notes: "No sign-in is needed. On first launch tap Open Nixt, then Look around with samples, or Add apps. Reminders are local notifications: add a subscription, then tap Turn on reminders on Home. Nixt does not cancel or pay for subscriptions. It links to the billing company and keeps the user's own record. All data stays on the device."
+      },
+      submission_information: { add_id_info_uses_idfa: false },
+      precheck_include_in_app_purchases: false,
+      submit_for_review: true,
+      automatic_release: false, # after approval, Willie presses Release
+      force: true
+    )
+  end
+
+  private_lane :need_app do
+    unless Spaceship::ConnectAPI::App.find(APP)
+      UI.user_error!("Apple has no app record for #{APP} yet. In App Store Connect choose Apps, +, New App, and pick this bundle ID. Then run this again.")
+    end
+  end
+end
