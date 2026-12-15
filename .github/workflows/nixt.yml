@@ -21,8 +21,8 @@ jobs:
     runs-on: ${{ vars.MAC_RUNNER || 'macos-26-intel' }}
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run sync
@@ -41,7 +41,7 @@ jobs:
     permissions: { contents: read, pages: write, id-token: write }
     environment: { name: github-pages, url: "${{ steps.out.outputs.page_url }}" }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Put the contact in the pages
         env:
           SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL }}
@@ -56,11 +56,11 @@ jobs:
           fi
           perl -pi -e 's/__CONTACT__/$ENV{CONTACT}/g' site/*.html
           ! grep -rq __CONTACT__ site
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with: { path: site }
       - id: out
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   apple:
     needs: check
@@ -75,7 +75,7 @@ jobs:
       SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
       FASTLANE_SKIP_UPDATE_CHECK: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check what Apple needs
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -101,7 +101,7 @@ jobs:
       - if: inputs.step == 'prepare'
         run: bundle exec fastlane ios prepare
       - if: inputs.step != 'prepare'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - name: Build and sign
         if: inputs.step != 'prepare'
