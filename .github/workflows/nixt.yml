@@ -1,5 +1,6 @@
 # Push: checks that Nixt compiles for iPhone.
 # Run by hand (Actions > Nixt > Run workflow): website, prepare, testflight or submit.
+# If GitHub is short of Intel Macs, add a variable MAC_RUNNER with the value macos-26.
 name: Nixt
 on:
   push:
@@ -17,7 +18,7 @@ concurrency:
 
 jobs:
   check:
-    runs-on: macos-26
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-26-intel' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -56,7 +57,7 @@ jobs:
   apple:
     needs: check
     if: github.event_name == 'workflow_dispatch' && contains(fromJSON('["prepare","testflight","submit"]'), inputs.step) && github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-26-intel' }}
     timeout-minutes: 60
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
