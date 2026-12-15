@@ -42,12 +42,20 @@ jobs:
     environment: { name: github-pages, url: "${{ steps.out.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v4
-      - name: Put the support email in the pages
+      - name: Put the contact in the pages
         env:
           SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL }}
+          ISSUES: ${{ github.server_url }}/${{ github.repository }}/issues
         run: |
-          [[ "$SUPPORT_EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]] || { echo "::error::Add a variable named SUPPORT_EMAIL under Settings > Secrets and variables > Actions > Variables."; exit 1; }
-          perl -pi -e 's/__SUPPORT_EMAIL__/$ENV{SUPPORT_EMAIL}/g' site/*.html
+          if [ -z "$SUPPORT_EMAIL" ]; then
+            export CONTACT="<a href=\"$ISSUES\">write to us on Nixt’s public message board</a>"
+          elif [[ "$SUPPORT_EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]]; then
+            export CONTACT="<a href=\"mailto:$SUPPORT_EMAIL\">email $SUPPORT_EMAIL</a>"
+          else
+            echo "::error::The SUPPORT_EMAIL variable is not an email address."; exit 1
+          fi
+          perl -pi -e 's/__CONTACT__/$ENV{CONTACT}/g' site/*.html
+          ! grep -rq __CONTACT__ site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }

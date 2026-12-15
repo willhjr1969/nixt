@@ -10,7 +10,7 @@ Created by Willie Houston III.
 2. App Store Connect > Users and Access > Integrations > App Store Connect API: make a key with the **Admin** role (cloud signing needs it). Download the .p8 file. Apple lets you download it once.
 3. This repository > Settings > Secrets and variables > Actions.
    - Secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (the whole text of the .p8 file), `REVIEW_PHONE` (with country code, such as +1...).
-   - Variables: `SUPPORT_EMAIL`. It appears on the public support and privacy pages.
+   - Variables: `SUPPORT_EMAIL`. Apple needs it to submit, and it appears on the public support and privacy pages. Until it is set, those pages link to this repository’s Issues instead.
 4. This repository > Settings > Pages > Source: **GitHub Actions**.
 
 Never paste the key into a chat, an email or a file in this repository.
