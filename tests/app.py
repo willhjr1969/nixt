@@ -80,6 +80,36 @@ async def main():
         assert 'Lantern TV' in await g.inner_text('#view')
         print('The list survives a cleared web cache')
 
+        # the reminder switch, with the app's own code and notifications allowed
+        async def switch(r):
+            g = await b.new_page(viewport=dict(width=440, height=956))
+            g.set_default_timeout(5000)
+            g.on('pageerror', lambda e: errors.append(str(e)))
+            data = json.dumps(json.dumps({'a': r, 'settings': seed['settings']}))
+            await g.add_init_script("window.Notification=class{static permission='granted';static async requestPermission(){return 'granted'}};"
+                                    "if(!localStorage.seeded){localStorage.seeded=1;localStorage.setItem('CapacitorStorage.nixt.rows'," + data + ")}")
+            await g.goto(URL)
+            await g.wait_for_timeout(1000)
+            return g
+
+        async def tap(g, on):
+            await g.click('[data-act=ics]')
+            await g.wait_for_timeout(900)
+            assert await g.evaluate('nixtNative.on') is on
+            assert await g.inner_text('[data-act=ics]') == ('Turn off reminders' if on else 'Turn on reminders')
+
+        g = await switch(sub('a', 'Lantern TV', 17.99, 10, 'Streaming'))
+        for on in (False, True, False):
+            await tap(g, on)
+        await g.reload()
+        await g.wait_for_timeout(1000)
+        assert await g.evaluate('nixtNative.on') is False
+        # a list with only cancelled apps still has follow-up reminders, so it needs the switch too
+        g = await switch(sub('a', 'Lantern TV', 17.99, 10, 'Streaming', status='cancelled', cancelledOn=d(-1), watch=d(10), end=d(10), check=None))
+        await tap(g, False)
+        await tap(g, True)
+        print('The reminder switch works and stays off after a restart')
+
         # store pictures
         g = await page(seed, 3)
 
@@ -118,7 +148,7 @@ h1{{font:400 112px/1.15 M;color:#ecd08a;margin:140px 110px 0;height:270px;positi
 img{{width:1060px;border-radius:92px;border:5px solid #8a6f35;margin:70px auto 0;position:relative;display:block}}</style><h1>{c}</h1><img src="data:image/png;base64,{im}">''')
             await h.evaluate('document.fonts.ready.then(()=>1)')
             await h.wait_for_timeout(300)
-            await h.screenshot(path=f'fastlane/screenshots/en-US/{i}.png')
+            await h.screenshot(path=f'fastlane/screenshots/en-US/large-{i}.png')
             await h.close()
 
         # icon and launch image
