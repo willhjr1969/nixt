@@ -50,20 +50,28 @@ const native = window.nixtNative = {
     return native.on;
   },
   disable: async () => {
-    await Preferences.set({ key: 'nixt.reminders.paused', value: 'true' });
-    const { notifications } = await LocalNotifications.getPending();
-    if (notifications.length) {
-      await LocalNotifications.cancel({ notifications: notifications.map(({ id }) => ({ id })) });
-    }
+    // Set the persistent off switch first, then wait for any in-flight schedule
+    // operation before cancelling. This prevents a late schedule from restoring alerts.
     native.on = false;
+    await Preferences.set({ key: 'nixt.reminders.paused', value: 'true' });
+    job = job.catch(() => {}).then(async () => {
+      const { notifications } = await LocalNotifications.getPending();
+      if (notifications.length) {
+        await LocalNotifications.cancel({ notifications: notifications.map(({ id }) => ({ id })) });
+      }
+    });
+    await job;
     return true;
   },
-  // iOS keeps at most 64 waiting notifications, so the page sends the next 60
-  // and this replaces the old set each time the list changes or the app opens.
+  // iOS keeps at most 64 waiting notifications, so the page sends the next 60.
+  // All scheduling is serialized with cancellation; the saved off switch wins.
   schedule: list => (job = job.catch(() => {}).then(async () => {
-    if (!native.on) return;
+    const { value } = await Preferences.get({ key: 'nixt.reminders.paused' });
+    if (!native.on || value === 'true') return;
     const { notifications } = await LocalNotifications.getPending();
     if (notifications.length) await LocalNotifications.cancel({ notifications: notifications.map(({ id }) => ({ id })) });
+    const { value: paused } = await Preferences.get({ key: 'nixt.reminders.paused' });
+    if (!native.on || paused === 'true') return;
     if (list.length) await LocalNotifications.schedule({ notifications: list.map((n, i) => ({ id: i + 1, title: n.title, body: n.body, schedule: { at: n.at } })) });
   })),
 };
