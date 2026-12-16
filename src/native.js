@@ -42,7 +42,21 @@ const native = window.nixtNative = {
   on: false,
   enable: async () => {
     const { display } = await LocalNotifications.requestPermissions();
-    return (native.on = display === 'granted');
+    const granted = display === 'granted';
+    if (granted) {
+      await Preferences.set({ key: 'nixt.reminders.paused', value: 'false' });
+      native.on = true;
+    }
+    return native.on;
+  },
+  disable: async () => {
+    await Preferences.set({ key: 'nixt.reminders.paused', value: 'true' });
+    const { notifications } = await LocalNotifications.getPending();
+    if (notifications.length) {
+      await LocalNotifications.cancel({ notifications: notifications.map(({ id }) => ({ id })) });
+    }
+    native.on = false;
+    return true;
   },
   // iOS keeps at most 64 waiting notifications, so the page sends the next 60
   // and this replaces the old set each time the list changes or the app opens.
@@ -54,7 +68,11 @@ const native = window.nixtNative = {
   })),
 };
 const check = async () => {
-  try { native.on = (await LocalNotifications.checkPermissions()).display === 'granted'; } catch {}
+  try {
+    const permission = (await LocalNotifications.checkPermissions()).display === 'granted';
+    const { value } = await Preferences.get({ key: 'nixt.reminders.paused' });
+    native.on = permission && value !== 'true';
+  } catch {}
   dispatchEvent(new Event('nixt-resume'));
 };
 addEventListener('load', check);
