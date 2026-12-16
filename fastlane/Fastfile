@@ -47,7 +47,31 @@ platform :ios do
         last_name: "Houston III",
         phone_number: ENV.fetch("REVIEW_PHONE"),
         email_address: ENV.fetch("SUPPORT_EMAIL"),
-        notes: "No sign-in is needed. On first launch tap Open Nixt, then Look around with samples, or Add apps. Reminders are local notifications: add a subscription, then tap Turn on reminders on Home. Nixt does not cancel or pay for subscriptions. It links to the billing company and keeps the user's own record. All data stays on the device."
+        notes: <<~NOTES
+          PURPOSE AND AUDIENCE
+          Nixt is a personal subscription-tracking utility for people who want to keep track of recurring app and service charges. Users record subscriptions and free trials, see upcoming renewal dates and projected costs, plan a year of spending, and keep cancellation dates and confirmation details. Nixt does not cancel subscriptions, make payments, or access bank accounts.
+
+          HOW TO USE THE APP
+          No registration or login is required. No demo credentials or sample files are needed. On first launch, tap “Open Nixt”. The iOS app starts with an empty personal list. Tap “Add apps”, then choose “Pick several” to select services or “By hand” to enter one manually. Enter the price, billing cycle, next charge date and billing provider, then save. Use Home, Apps, Plan and Calendar to review upcoming charges, compare costs and manage records. Open a subscription to see cancellation guidance and record its cancellation date or confirmation number. On Home or Calendar, tap “Turn on reminders” and allow iOS notifications to schedule local renewal reminders. The Apps page also offers CSV export and a printable report through the iOS share sheet.
+
+          ACCOUNTS AND DATA
+          The iOS app has no account registration, login, server account or account-deletion flow. Subscription records and settings are stored locally on the iPhone using Capacitor Preferences. The app does not send this information to the developer or a backend. The iOS privacy manifest declares no collected data and no tracking.
+
+          EXTERNAL SERVICES AND TECHNOLOGY
+          The iOS app is built with Capacitor. Core tracking and planning features run on-device. Reminders use Apple's local-notification framework; exports use the iOS file and share facilities. Fonts are bundled in the iOS app. Nixt has no authentication provider, backend service, analytics, advertising, AI service, payment processor or third-party subscription-data API in the native iOS app. Links in cancellation guidance open the relevant provider's website or account-management page; Nixt does not log in to those services or perform cancellations for the user.
+
+          REGIONAL AVAILABILITY
+          The iOS app has no region-specific feature differences. The current app listing and interface are in English (U.S.); users can choose the currency used for displaying amounts. App Store territory availability is controlled by the developer's distribution settings.
+
+          REGULATED SERVICES AND THIRD-PARTY MATERIAL
+          Nixt is not a bank, payment service, financial adviser or subscription provider. It does not access financial accounts or process payments. Service names are used only to help users identify their own subscriptions; cancellation links direct users to the relevant provider. Nixt does not distribute third-party subscription content or media.
+
+          IN-APP PURCHASES
+          There are no In-App Purchases, paid subscriptions or paid digital features in Nixt. The app is offered as a free utility. The subscriptions users enter are their separate arrangements with third-party providers, not purchases made in Nixt.
+
+          SCREEN RECORDING
+          A screen recording of the native iOS app's typical flow is being provided separately in App Store Connect. It should show launching Nixt, opening the app, adding a subscription, reviewing the Home/Apps/Plan/Calendar screens, and enabling local reminders.
+        NOTES
       },
       submission_information: { add_id_info_uses_idfa: false },
       precheck_include_in_app_purchases: false,
