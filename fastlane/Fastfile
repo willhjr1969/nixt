@@ -69,8 +69,6 @@ platform :ios do
           IN-APP PURCHASES
           There are no In-App Purchases, paid subscriptions or paid digital features in Nixt. The app is offered as a free utility. The subscriptions users enter are their separate arrangements with third-party providers, not purchases made in Nixt.
 
-          SCREEN RECORDING
-          A screen recording of the native iOS app's typical flow is being provided separately in App Store Connect. It should show launching Nixt, opening the app, adding a subscription, reviewing the Home/Apps/Plan/Calendar screens, and enabling local reminders.
         NOTES
       },
       submission_information: { add_id_info_uses_idfa: false },
