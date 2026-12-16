@@ -38,50 +38,66 @@ const caps = { db, downloads, user: { id: async () => 'me' } };
 window.claude = { use: async name => caps[name] ?? null };
 
 let job = Promise.resolve();
+const enqueue = task => {
+  job = job.catch(() => {}).then(task);
+  return job;
+};
+const clearPending = async () => {
+  const { notifications } = await LocalNotifications.getPending();
+  if (notifications.length) {
+    await LocalNotifications.cancel({ notifications: notifications.map(({ id }) => ({ id })) });
+  }
+};
 const native = window.nixtNative = {
   on: false,
-  enable: async () => {
-    const { display } = await LocalNotifications.requestPermissions();
-    const granted = display === 'granted';
-    if (granted) {
-      await Preferences.set({ key: 'nixt.reminders.paused', value: 'false' });
-      native.on = true;
-    }
-    return native.on;
-  },
-  disable: async () => {
-    // Set the persistent off switch first, then wait for any in-flight schedule
-    // operation before cancelling. This prevents a late schedule from restoring alerts.
+  enable: async () => enqueue(async () => {
     native.on = false;
-    await Preferences.set({ key: 'nixt.reminders.paused', value: 'true' });
-    job = job.catch(() => {}).then(async () => {
-      const { notifications } = await LocalNotifications.getPending();
-      if (notifications.length) {
-        await LocalNotifications.cancel({ notifications: notifications.map(({ id }) => ({ id })) });
-      }
-    });
-    await job;
+    const { display } = await LocalNotifications.requestPermissions();
+    if (display !== 'granted') return false;
+    await Preferences.set({ key: 'nixt.reminders.paused', value: 'false' });
+    native.on = true;
     return true;
+  }),
+  disable: async () => {
+    // Close the gate immediately. The queued cancellation runs after any
+    // schedule already in progress, so no late notification can survive.
+    native.on = false;
+    await Preferences.set({ key: 'nixt.reminders.paused', value: 'true' }).catch(() => {});
+    return enqueue(async () => {
+      native.on = false;
+      await Preferences.set({ key: 'nixt.reminders.paused', value: 'true' });
+      await clearPending();
+      return true;
+    });
   },
   // iOS keeps at most 64 waiting notifications, so the page sends the next 60.
-  // All scheduling is serialized with cancellation; the saved off switch wins.
-  schedule: list => (job = job.catch(() => {}).then(async () => {
+  // Every enable, disable, resume check and schedule shares one serial queue.
+  schedule: list => enqueue(async () => {
     const { value } = await Preferences.get({ key: 'nixt.reminders.paused' });
     if (!native.on || value === 'true') return;
-    const { notifications } = await LocalNotifications.getPending();
-    if (notifications.length) await LocalNotifications.cancel({ notifications: notifications.map(({ id }) => ({ id })) });
+    await clearPending();
     const { value: paused } = await Preferences.get({ key: 'nixt.reminders.paused' });
     if (!native.on || paused === 'true') return;
-    if (list.length) await LocalNotifications.schedule({ notifications: list.map((n, i) => ({ id: i + 1, title: n.title, body: n.body, schedule: { at: n.at } })) });
-  })),
+    if (list.length) {
+      await LocalNotifications.schedule({
+        notifications: list.map((n, i) => ({
+          id: i + 1, title: n.title, body: n.body, schedule: { at: n.at },
+        })),
+      });
+    }
+  }),
 };
-const check = async () => {
+const check = async () => enqueue(async () => {
   try {
     const permission = (await LocalNotifications.checkPermissions()).display === 'granted';
     const { value } = await Preferences.get({ key: 'nixt.reminders.paused' });
     native.on = permission && value !== 'true';
-  } catch {}
+    // Recover safely if iOS stopped the app between saving OFF and cancelling.
+    if (!native.on) await clearPending();
+  } catch {
+    native.on = false;
+  }
   dispatchEvent(new Event('nixt-resume'));
-};
+});
 addEventListener('load', check);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
