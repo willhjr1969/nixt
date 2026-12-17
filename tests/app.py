@@ -110,6 +110,23 @@ async def main():
         await tap(g, True)
         print('The reminder switch works and stays off after a restart')
 
+        # every tab label fits on every iPhone width, and the Settings screen saves
+        g = await page(seed)
+        for w in (320, 375, 390, 402, 440):
+            await g.set_viewport_size(dict(width=w, height=800))
+            boxes = await g.evaluate("""[...document.querySelectorAll('nav a')].map(a=>{const r=document.createRange();r.selectNodeContents(a);const b=r.getBoundingClientRect();return[b.left,b.right]})""")
+            assert boxes[0][0] >= 0 and boxes[-1][1] <= w, (w, boxes)
+            assert all(b[0] - a[1] >= 4 for a, b in zip(boxes, boxes[1:])), (w, boxes)
+        await g.evaluate("location.hash='settings'")
+        await g.fill('#setBudget', '50')
+        await g.press('#setBudget', 'Tab')
+        await g.select_option('#setCur', 'EUR')
+        await g.wait_for_timeout(300)
+        await g.reload()
+        await g.wait_for_timeout(600)
+        assert await g.input_value('#setBudget') == '50' and await g.input_value('#setCur') == 'EUR'
+        print('Tabs fit on every iPhone width and Settings are kept')
+
         # store pictures
         g = await page(seed, 3)
 
